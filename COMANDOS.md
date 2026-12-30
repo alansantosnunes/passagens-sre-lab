@@ -14,3 +14,14 @@ kubectl rollout history deployment/<nome>
 
 - OOMKilled (Exit Code 137): container passou do limits.memory. Ver "Last State" no describe.
 - CrashLoopBackOff: reinícios repetidos; investigar `kubectl logs --previous` e o describe.
+
+## Exit codes (>= 128 = morto por sinal; sinal = código - 128)
+- 137 = 128 + 9  (SIGKILL): comum em OOMKilled
+- 143 = 128 + 15 (SIGTERM): parada normal pedida
+- 139 = 128 + 11 (SIGSEGV): falha de segmentação
+- `kill -l` lista os sinais (letra L, não o número 1)
+
+## OOMKilled / CrashLoopBackOff
+- OOMKilled (Exit Code 137): container passou de limits.memory. Ver "Last State" no describe.
+- CrashLoopBackOff: reinícios repetidos; ver `kubectl logs --previous` e o describe.
+- Quem mata é o kernel; o Kubernetes registra o motivo e reinicia.

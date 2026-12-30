@@ -11,3 +11,6 @@ kubectl rollout history deployment/<nome>
 
 ## Erros já vistos
 - ImagePullBackOff + "not found": tag da imagem não existe
+
+- OOMKilled (Exit Code 137): container passou do limits.memory. Ver "Last State" no describe.
+- CrashLoopBackOff: reinícios repetidos; investigar `kubectl logs --previous` e o describe.

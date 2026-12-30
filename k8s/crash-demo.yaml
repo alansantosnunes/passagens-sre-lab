@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: crash-demo
+  labels:
+    app: crash-demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      env:
+        - name: DB_HOST
+          value: "db.local"
+      command: ["sh", "-c", "if [ -z \"$DB_HOST\" ]; then echo 'ERRO: DB_HOST nao definida' >&2; exit 1; fi; echo \"conectando em $DB_HOST\"; sleep 3600"]

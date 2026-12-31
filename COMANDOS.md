@@ -30,3 +30,10 @@ kubectl rollout history deployment/<nome>
 - Reason: Error + Exit Code 1: a app falhou sozinha (não é OOM nem sinal)
 - Ordem: describe (Last State) > logs > logs --previous
 - Causa comum: variável de ambiente ou config faltando
+
+## Probes
+- readinessProbe falhou: pod fica 0/1 e sai do Service (sem reiniciar)
+- livenessProbe falhou: container é reiniciado (RESTARTS sobe)
+- Rolling update não derruba os pods antigos enquanto o novo não ficar Ready
+- Ver: kubectl describe pod | grep -iE "probe|unhealthy|killing"
+- kubectl patch/undo desalinha do arquivo: reaplicar com kubectl apply -f

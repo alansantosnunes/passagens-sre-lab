@@ -1,61 +1,64 @@
-# Bibliotecas padrão do Python (nada para instalar)
+# Bibliotecas padrão + a biblioteca oficial de métricas do Prometheus
 import json, random, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 
-# Contadores em memória que alimentam o /metrics
-metrics = {"requests": 0, "errors": 0, "latency_sum": 0.0}
+# Só estas rotas viram valor de label; o resto vira "other" (evita alta cardinalidade)
+KNOWN_PATHS = {"/health", "/buscar", "/checkout"}
 
-# Classe que decide o que fazer a cada requisição HTTP recebida
+# Contador de requisições, separado por rota e código HTTP
+REQUESTS = Counter("http_requests_total", "Total de requisições", ["path", "status"])
+
+# Histograma de latência: permite calcular p95/p99 no Prometheus
+LATENCY = Histogram(
+    "http_request_duration_seconds", "Latência das requisições", ["path"],
+    buckets=(0.025, 0.05, 0.1, 0.15, 0.2, 0.25, 0.5, 1.0),
+)
+
 class Handler(BaseHTTPRequestHandler):
+    status = 200  # guarda o código da resposta para registrar na métrica
 
-    # Função auxiliar: monta e envia a resposta (código, corpo e tipo)
+    # Monta e envia a resposta
     def _send(self, code, body, ctype="application/json"):
-        self.send_response(code)                    # status HTTP (200, 404, 500...)
-        self.send_header("Content-Type", ctype)     # avisa o formato da resposta
-        self.end_headers()                          # fecha os cabeçalhos
-        self.wfile.write(body.encode())             # escreve o corpo da resposta
+        self.status = code
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.end_headers()
+        self.wfile.write(body if isinstance(body, bytes) else body.encode())
 
-    # Chamada automaticamente para toda requisição GET
     def do_GET(self):
-        start = time.time()                         # marca o início para medir a latência
+        start = time.time()  # marca o início para medir a latência
+        path = self.path if self.path in KNOWN_PATHS else "other"
 
-        # /health: usado pelas probes do Kubernetes (liveness/readiness)
+        # /metrics: formato que o Prometheus lê (não conta a si mesmo)
+        if self.path == "/metrics":
+            self._send(200, generate_latest(), CONTENT_TYPE_LATEST)
+            return
+
+        # /health: usado pelas probes do Kubernetes
         if self.path == "/health":
             self._send(200, json.dumps({"status": "ok"}))
 
-        # /metrics: formato de texto que o Prometheus sabe ler
-        elif self.path == "/metrics":
-            lines = [
-                f"app_requests_total {metrics['requests']}",          # total de requisições
-                f"app_errors_total {metrics['errors']}",              # total de erros
-                f"app_latency_seconds_sum {metrics['latency_sum']:.4f}",  # soma das latências
-            ]
-            self._send(200, "\n".join(lines) + "\n", "text/plain")
-            return                                  # sai sem contar o próprio /metrics
-
-        # /buscar: simula uma busca de passagem, com latência entre 10 e 100 ms
+        # /buscar: simula busca de passagem (10 a 100 ms)
         elif self.path == "/buscar":
             time.sleep(random.uniform(0.01, 0.1))
             self._send(200, json.dumps({"origem": "SP", "destino": "RJ", "preco": 89.9}))
 
-        # /checkout: simula pagamento, com 5% de chance de falhar (gera erros para os alertas)
+        # /checkout: simula pagamento (50 a 200 ms) com 5% de falha
         elif self.path == "/checkout":
             time.sleep(random.uniform(0.05, 0.2))
             if random.random() < 0.05:
-                metrics["errors"] += 1              # conta o erro
                 self._send(500, json.dumps({"erro": "falha no pagamento"}))
             else:
                 self._send(200, json.dumps({"pedido": "ok"}))
 
-        # qualquer outro caminho: 404
+        # qualquer outra rota: 404
         else:
             self._send(404, json.dumps({"erro": "nao encontrado"}))
 
-        # atualiza as métricas depois de responder
-        metrics["requests"] += 1
-        metrics["latency_sum"] += time.time() - start
+        # registra as métricas depois de responder
+        REQUESTS.labels(path=path, status=str(self.status)).inc()
+        LATENCY.labels(path=path).observe(time.time() - start)
 
-# Só roda o servidor se o arquivo for executado diretamente
 if __name__ == "__main__":
-    # 0.0.0.0 = aceita conexões de fora do container; 8080 = porta
     HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

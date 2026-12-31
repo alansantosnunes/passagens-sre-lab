@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: passagens-api:0.1
+          image: passagens-api:0.3
           ports:
             - containerPort: 8080
           # readiness: só recebe tráfego quando /health responde

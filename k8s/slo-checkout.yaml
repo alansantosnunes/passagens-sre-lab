@@ -1,0 +1,27 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: checkout-slo
+  namespace: default
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: checkout-slo
+      rules:
+        # SLI: fração de checkouts sem erro 5xx nos últimos 5 minutos
+        - record: checkout:sli_success:ratio_rate5m
+          expr: |
+            sum(rate(http_requests_total{path="/checkout",status!~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{path="/checkout"}[5m]))
+        # Alerta: SLO de 99% violado (mais de 1% de erro) por 2 minutos
+        - alert: CheckoutErrorRateHigh
+          expr: (1 - checkout:sli_success:ratio_rate5m) > 0.01
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Checkout abaixo do SLO de 99% de sucesso"
+            description: "Taxa de erro do /checkout acima de 1% nos últimos 5 min (valor atual: {{ $value | humanizePercentage }})."
+            runbook: "docs/runbooks/checkout-errors.md"

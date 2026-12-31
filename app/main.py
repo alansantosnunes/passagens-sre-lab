@@ -47,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
         # /checkout: simula pagamento (50 a 200 ms) com 5% de falha
         elif self.path == "/checkout":
             time.sleep(random.uniform(0.05, 0.2))
-            if random.random() < 0.05:
+            if random.random() < 0.001:
                 self._send(500, json.dumps({"erro": "falha no pagamento"}))
             else:
                 self._send(200, json.dumps({"pedido": "ok"}))

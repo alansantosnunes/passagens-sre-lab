@@ -1,4 +1,4 @@
-FROM python:3.13-slim
+FROM python:3.15-slim
 WORKDIR /app
 # Copia primeiro as dependências (aproveita o cache de camadas do Docker)
 COPY requirements.txt .

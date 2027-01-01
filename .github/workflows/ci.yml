@@ -1,0 +1,56 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    name: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sintaxe do Python
+        run: python3 -m py_compile app/main.py
+      - name: Lint do Dockerfile (hadolint)
+        run: docker run --rm -i hadolint/hadolint < app/Dockerfile
+      - name: Build da imagem
+        run: docker build -t passagens-api:ci app/
+
+  smoke-test:
+    name: smoke-test
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Instalar kind
+        run: |
+          curl -fsSLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          sudo install -m 0755 kind /usr/local/bin/kind
+      - name: Criar cluster
+        run: kind create cluster --name ci --wait 120s
+      - name: Build e carga da imagem
+        run: |
+          docker build -t passagens-api:ci app/
+          kind load docker-image passagens-api:ci --name ci
+      - name: Deploy da API
+        run: |
+          sed -E 's|image: passagens-api:[0-9.]+|image: passagens-api:ci|' k8s/api.yaml | kubectl apply -f -
+          kubectl rollout status deployment/passagens-api --timeout=120s
+      - name: Teste de fumaca
+        run: |
+          kubectl port-forward svc/passagens-api 8081:80 >/dev/null 2>&1 &
+          sleep 5
+          curl -fsS localhost:8081/health
+          for i in $(seq 1 20); do curl -s localhost:8081/checkout >/dev/null; done
+          curl -fsS localhost:8081/metrics | grep -q '^http_requests_total'
+      - name: Diagnostico em caso de falha
+        if: failure()
+        run: |
+          kubectl get pods -A
+          kubectl describe pods -l app=passagens-api
+          kubectl logs -l app=passagens-api --tail=50

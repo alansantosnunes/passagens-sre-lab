@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 
 # Só estas rotas viram valor de label; o resto vira "other" (evita alta cardinalidade)
-KNOWN_PATHS = {"/health", "/buscar", "/checkout"}
+KNOWN_PATHS = {"/health", "/buscar", "/checkout", "/carga"}
 
 # Contador de requisições, separado por rota e código HTTP
 REQUESTS = Counter("http_requests_total", "Total de requisições", ["path", "status"])
@@ -51,6 +51,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(500, json.dumps({"erro": "falha no pagamento"}))
             else:
                 self._send(200, json.dumps({"pedido": "ok"}))
+
+        # /carga: queima CPU de proposito (~50 ms); so para demonstrar o HPA no laboratorio
+        elif self.path == "/carga":
+            fim = time.time() + 0.05
+            while time.time() < fim:
+                pass
+            self._send(200, json.dumps({"carga": "ok"}))
 
         # qualquer outra rota: 404
         else:

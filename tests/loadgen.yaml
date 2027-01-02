@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+spec:
+  replicas: 0   # ligado na mao com kubectl scale
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+    spec:
+      containers:
+        - name: loop
+          image: busybox:1.37
+          command: ["/bin/sh", "-c"]
+          args:
+            - "while true; do wget -q -O /dev/null http://passagens-api/buscar; wget -q -O /dev/null http://passagens-api/checkout; done"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi

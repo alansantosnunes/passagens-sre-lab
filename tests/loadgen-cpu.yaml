@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen-cpu
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: loadgen-cpu
+  template:
+    metadata:
+      labels:
+        app: loadgen-cpu
+    spec:
+      containers:
+        - name: loop
+          image: busybox:1.37
+          command: ["/bin/sh", "-c"]
+          args:
+            - "while true; do wget -q -O /dev/null http://passagens-api/carga; done"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi

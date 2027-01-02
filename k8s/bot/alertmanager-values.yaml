@@ -1,0 +1,18 @@
+alertmanager:
+  routes: []
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: telegram-webhook
+      group_by: ["alertname", "severity"]
+      group_wait: 10s
+      group_interval: 5m
+      repeat_interval: 1h
+    receivers:
+      - name: "null"
+      - name: telegram-webhook
+        webhook_configs:
+          - url: "http://alertmanager-receiver.monitoring.svc.cluster.local:9099/alertmanager"
+            send_resolved: true
+            max_alerts: 20

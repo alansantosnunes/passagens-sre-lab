@@ -54,3 +54,25 @@ jobs:
           kubectl get pods -A
           kubectl describe pods -l app=passagens-api
           kubectl logs -l app=passagens-api --tail=50
+
+  terraform:
+    name: terraform
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v7
+      - name: Instalar Terraform
+        run: |
+          curl -fsSLo tf.zip https://releases.hashicorp.com/terraform/1.17.3/terraform_1.17.3_linux_amd64.zip
+          sudo unzip -o tf.zip -d /usr/local/bin terraform
+          terraform version
+      - name: Formato
+        run: terraform fmt -check -recursive
+      - name: Init
+        run: terraform init -input=false
+      - name: Validate
+        run: terraform validate
+      - name: Plan (sem credenciais reais)
+        run: terraform plan -input=false -lock=false

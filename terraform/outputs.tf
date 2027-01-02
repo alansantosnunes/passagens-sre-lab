@@ -9,3 +9,11 @@ output "public_subnet_ids" {
 output "private_subnet_ids" {
   value = aws_subnet.private[*].id
 }
+
+output "cluster_name" {
+  value = aws_eks_cluster.main.name
+}
+
+output "node_role_arn" {
+  value = aws_iam_role.node.arn
+}
